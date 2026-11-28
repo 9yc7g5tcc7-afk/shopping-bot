@@ -4,31 +4,29 @@ on:
   workflow_dispatch:
 
 jobs:
-  test-bot:
+  test-zara:
     runs-on: ubuntu-latest
     steps:
-      - name: Test Telegram message
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      - name: Check Zara search
         run: |
           python - <<'PY'
-          import os
-          import json
           import urllib.request
           import urllib.parse
 
-          token = os.environ["TELEGRAM_BOT_TOKEN"]
-          base = f"https://api.telegram.org/bot{token}/"
-          data = json.load(urllib.request.urlopen(base + "getUpdates"))
-          messages = [u["message"] for u in data["result"]
-                      if "message" in u and u["message"]["chat"]["type"] == "private"]
-          if not messages:
-              raise SystemExit("Send /start to your bot first")
-          chat_id = messages[-1]["chat"]["id"]
-          payload = urllib.parse.urlencode({
-              "chat_id": chat_id,
-              "text": "Shopping Bot подключён! 🛍️"
-          }).encode()
-          urllib.request.urlopen(base + "sendMessage", payload)
-          print("Message sent successfully")
+          article = "3736/247/102"
+          url = "https://www.zara.com/de/de/search?"
+          url += urllib.parse.urlencode({
+              "searchTerm": article,
+              "ajax": "true"
+          })
+          try:
+              with urllib.request.urlopen(url, timeout=30) as r:
+                  body = r.read().decode("utf-8")
+                  print("HTTP:", r.status)
+                  print("Content type:", r.headers.get("Content-Type"))
+                  print("Response length:", len(body))
+                  print(body[:3000])
+          except Exception as e:
+              print("Zara access error:", e)
+              raise SystemExit(1)
           PY
