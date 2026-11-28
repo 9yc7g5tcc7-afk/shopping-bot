@@ -4,29 +4,34 @@ on:
   workflow_dispatch:
 
 jobs:
-  test-zara:
+  test-browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+
     steps:
-      - name: Check Zara search
+      - name: Install browser
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Check Zara product
         run: |
           python - <<'PY'
-          import urllib.request
-          import urllib.parse
+          from playwright.sync_api import sync_playwright
 
-          article = "3736/247/102"
-          url = "https://www.zara.com/de/de/search?"
-          url += urllib.parse.urlencode({
-              "searchTerm": article,
-              "ajax": "true"
-          })
-          try:
-              with urllib.request.urlopen(url, timeout=30) as r:
-                  body = r.read().decode("utf-8")
-                  print("HTTP:", r.status)
-                  print("Content type:", r.headers.get("Content-Type"))
-                  print("Response length:", len(body))
-                  print(body[:3000])
-          except Exception as e:
-              print("Zara access error:", e)
-              raise SystemExit(1)
+          url = "https://www.zara.com/de/de/taillierter-blazer-mit-wolle-zw-collection-p03736247.html?v1=545413515"
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(locale="de-DE")
+              response = page.goto(url, timeout=60000, wait_until="domcontentloaded")
+              print("HTTP STATUS:", response.status if response else "Unknown")
+              if not response or response.status >= 400:
+                  browser.close()
+                  raise SystemExit("Product page unavailable")
+              page.wait_for_timeout(5000)
+              print("TITLE:", page.title())
+              print("PAGE CONTENT:")
+              print(page.locator("body").inner_text()[:12000])
+              browser.close()
           PY
