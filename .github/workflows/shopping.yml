@@ -7,9 +7,28 @@ jobs:
   test-bot:
     runs-on: ubuntu-latest
     steps:
-      - name: Test Telegram connection
+      - name: Test Telegram message
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
         run: |
-          curl --fail --silent --show-error \
-            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe"
+          python - <<'PY'
+          import os
+          import json
+          import urllib.request
+          import urllib.parse
+
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          base = f"https://api.telegram.org/bot{token}/"
+          data = json.load(urllib.request.urlopen(base + "getUpdates"))
+          messages = [u["message"] for u in data["result"]
+                      if "message" in u and u["message"]["chat"]["type"] == "private"]
+          if not messages:
+              raise SystemExit("Send /start to your bot first")
+          chat_id = messages[-1]["chat"]["id"]
+          payload = urllib.parse.urlencode({
+              "chat_id": chat_id,
+              "text": "Shopping Bot подключён! 🛍️"
+          }).encode()
+          urllib.request.urlopen(base + "sendMessage", payload)
+          print("Message sent successfully")
+          PY
